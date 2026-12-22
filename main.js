@@ -1,0 +1,28 @@
+/* Control-P Tools for Windows: a window for impose.ctrlp.ca/app that opens files from the computer and saves them back */
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron'), fs = require('fs'), path = require('path');
+const SITE = process.env.CONTROLP_SITE || 'https://impose.ctrlp.ca', home = u => { try { return new URL(u).origin === SITE; } catch (e) { return false; } };
+let win = null, ready = false, asks = false, sure = false, wait = [], many = [], timer = null; const known = new Set(), key = p => path.resolve(p).toLowerCase();
+const parse = (argv, cwd) => { const l = argv.slice(app.isPackaged ? 1 : 2), verb = l.includes('--combine') ? 'combine' : l.includes('--edit') ? 'edit' : 'open'; return [verb, l.filter(x => !x.startsWith('-') && /\.pdf$/i.test(x)).map(x => path.resolve(cwd || process.cwd(), x)).filter(x => fs.existsSync(x))]; };
+const send = (verb, l) => { l.forEach(p => known.add(key(p))); ready && win ? win.webContents.send('files', verb, l) : wait.push([verb, l]); };
+/* Windows starts the program once for every chosen file, so files to combine are gathered for a moment */
+const take = ([verb, l]) => { if (!l.length) return; if (verb !== 'combine') return send(verb, l); many.push(...l); clearTimeout(timer); timer = setTimeout(() => { send('combine', many.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))); many = []; }, 900); };
+const front = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
+function open() {
+  win = new BrowserWindow({ width: 1440, height: 920, minWidth: 760, minHeight: 500, title: 'Control-P Tools', backgroundColor: '#f4f3f8', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true } });
+  if (process.platform === 'win32') win.maximize(); const load = () => { ready = asks = false; win.loadURL(SITE + '/app').catch(() => { }); }; load();
+  const w = win.webContents; w.setWindowOpenHandler(({ url }) => { if (/^(https?|mailto|tel):/i.test(url)) shell.openExternal(url); return { action: 'deny' }; }); w.on('will-navigate', (e, u) => { if (!home(u)) { e.preventDefault(); if (/^https?:/i.test(u)) shell.openExternal(u); } });
+  w.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) { ready = false; asks = false; } });
+  w.on('did-fail-load', async (e, c, d, u, main) => { if (!main || c === -3) return; const r = await dialog.showMessageBox(win, { type: 'info', message: 'Control-P Tools can’t connect', detail: 'Check your internet connection and try again. Help: 450-437-2826 or tools@ctrlp.ca', buttons: ['Try again', 'Close'], cancelId: 1 }); r.response ? app.exit() : load(); });
+  win.on('close', e => { if (sure || !asks) return; e.preventDefault(); w.send('closing'); }); win.on('closed', () => { win = null; });
+}
+/* recording the screen for a bug report: Windows' own window picker where it exists, otherwise this screen. Asked for by the person's own click */
+app.whenReady().then(() => { const { session, desktopCapturer } = require('electron'); session.defaultSession.setDisplayMediaRequestHandler(async (q, done) => { if (!home(q.securityOrigin)) return done({}); const r = await dialog.showMessageBox(win, { type: 'question', message: 'Record what’s on your screen?', detail: 'Everything on this screen is recorded until you press Stop. Nothing is sent until you press Send.', buttons: ['Start', 'Cancel'], cancelId: 1 }); if (r.response) return done({}); const l = await desktopCapturer.getSources({ types: ['screen'] }); l[0] ? done({ video: l[0] }) : done({}); }, { useSystemPicker: true }); });
+const mine = e => e.senderFrame && e.senderFrame === win?.webContents.mainFrame && home(e.senderFrame.url), ok = (e, p) => mine(e) && typeof p === 'string' && known.has(key(p));
+ipcMain.handle('read', async (e, p) => { if (!ok(e, p)) return null; try { return await fs.promises.readFile(p); } catch (x) { return null; } });
+/* written next to the file first, then swapped, so a crash never leaves half a file */
+ipcMain.handle('write', async (e, p, d) => { if (!ok(e, p)) return 'not allowed'; const t = p + '.' + process.pid + '.tmp'; try { await fs.promises.writeFile(t, Buffer.from(d)); await fs.promises.rename(t, p); return ''; } catch (x) { fs.promises.unlink(t).catch(() => { }); return x.code || 'failed'; } });
+ipcMain.handle('pick', async e => { if (!mine(e)) return []; const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'PDF', extensions: ['pdf'] }] }); r.filePaths.forEach(p => known.add(key(p))); return r.filePaths; });
+ipcMain.handle('where', async (e, n) => { if (!mine(e)) return ''; const r = await dialog.showSaveDialog(win, { defaultPath: String(n || 'Document.pdf').replace(/[\\/:*?"<>|]/g, ' '), filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return ''; known.add(key(r.filePath)); return r.filePath; });
+ipcMain.on('pay', (e, u) => { if (mine(e) && /^https:\/\/checkout\.stripe\.com\//.test(u)) shell.openExternal(u); });
+ipcMain.on('ready', e => { if (!mine(e)) return; ready = true; wait.splice(0).forEach(x => win.webContents.send('files', ...x)); }); ipcMain.on('asks', e => { if (mine(e)) asks = true; }); ipcMain.on('quit', e => { if (mine(e)) { sure = true; app.quit(); } });
+if (!app.requestSingleInstanceLock()) app.quit(); else { app.setAppUserModelId('ca.ctrlp.tools'); Menu.setApplicationMenu(null); app.on('second-instance', (e, argv, cwd) => { take(parse(argv, cwd)); front(); }); app.whenReady().then(() => { take(parse(process.argv)); open(); }); app.on('window-all-closed', () => app.quit()); }
