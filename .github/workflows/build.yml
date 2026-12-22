@@ -1,0 +1,32 @@
+name: build
+on: { workflow_dispatch: { inputs: { release: { type: boolean, description: 'Put it up for download' } } }, push: { branches: [main], paths: ['.github/**', '*.js', '*.cpp', '*.nsh', '*.ps1', 'package.json'] } }
+permissions: { contents: write }
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Put the files in their folders
+        shell: pwsh
+        run: |
+          mkdir src, thumb, build, test, out | Out-Null
+          mv main.js, preload.js src; mv cpthumb.*, pdf.ico thumb; mv installer.nsh, icon.png build; mv check.ps1, sample.pdf test
+      - name: Preview part
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          rc /nologo /fo out\t.res thumb\cpthumb.rc || exit /b 1
+          cl /nologo /std:c++20 /EHsc /O2 /MT /LD /Fo:out\ thumb\cpthumb.cpp out\t.res /Fe:out\cpthumb.dll /link /DEF:thumb\cpthumb.def windowsapp.lib shlwapi.lib shcore.lib gdi32.lib user32.lib ole32.lib
+      - run: npm install
+      - run: npm run dist
+      - name: Install it here and look at a preview
+        shell: pwsh
+        run: ./test/check.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: result, path: "dist/*.exe\ntest/*.png\ntest/*.txt" }
+      - if: github.event_name == 'workflow_dispatch' && inputs.release
+        run: gh release create v1.0.0 dist/Control-P-Tools-Setup.exe --title "Control-P Tools 1.0.0"
+        env: { GH_TOKEN: "${{ github.token }}" }
