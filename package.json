@@ -1,10 +1,11 @@
 {
-  "name": "control-p-tools", "productName": "Control-P Tools", "version": "1.0.0", "description": "Control-P Tools for Windows", "author": "Control-P", "private": true, "main": "src/main.js",
+  "name": "control-p-tools", "productName": "PageDock", "version": "1.1.0", "description": "PageDock for Windows", "author": "Control-P", "private": true, "main": "src/main.js",
   "scripts": { "dist": "electron-builder --win --x64 --publish never" },
+  "dependencies": { "electron-updater": "6.8.11" },
   "devDependencies": { "electron": "45.8.2", "electron-builder": "26.0.12" },
   "build": {
-    "appId": "ca.ctrlp.tools", "artifactName": "Control-P-Tools-Setup.${ext}", "files": ["src/**"], "extraResources": [{ "from": "out/cpthumb.dll", "to": "cpthumb.dll" }], "electronLanguages": ["en-US", "fr", "he"],
+    "appId": "ca.ctrlp.tools", "publish": [{ "provider": "github", "owner": "ctrlp123", "repo": "control-p-tools-windows" }], "artifactName": "PageDock-Setup.${ext}", "files": ["src/**"], "extraResources": [{ "from": "out/cpthumb.dll", "to": "cpthumb.dll" }], "electronLanguages": ["en-US", "fr", "he", "es"],
     "win": { "target": "nsis", "icon": "build/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "include": "build/installer.nsh", "createDesktopShortcut": true, "shortcutName": "Control-P Tools" }
+    "nsis": { "oneClick": true, "perMachine": false, "include": "build/installer.nsh", "createDesktopShortcut": true, "shortcutName": "PageDock" }
   }
 }

@@ -1,10 +1,10 @@
 # runs in Windows' own PowerShell, whose picture library is complete
 if ($PSVersionTable.PSEdition -eq 'Core') { powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath; exit $LASTEXITCODE }
 $ErrorActionPreference = 'Stop'
-$w = [Diagnostics.Stopwatch]::StartNew(); $i = Start-Process dist/Control-P-Tools-Setup.exe -ArgumentList '/S' -PassThru -Wait; "installer ended: code " + $i.ExitCode + ", " + [int]$w.Elapsed.TotalSeconds + " s"
+$w = [Diagnostics.Stopwatch]::StartNew(); $i = Start-Process dist/PageDock-Setup.exe -ArgumentList '/S' -PassThru -Wait; "installer ended: code " + $i.ExitCode + ", " + [int]$w.Elapsed.TotalSeconds + " s"
 $last = 'HKCU:\Software\Classes\SystemFileAssociations\.pdf\shell\ControlP.Combine\command'
 while (-not (Test-Path $last) -and $w.Elapsed.TotalSeconds -lt 90) { Start-Sleep 1 }
-"entries there: " + (Test-Path $last) + ", " + [int]$w.Elapsed.TotalSeconds + " s"; "program there: " + (Test-Path "$env:LOCALAPPDATA\Programs\control-p-tools\Control-P Tools.exe"); Start-Sleep 3
+"entries there: " + (Test-Path $last) + ", " + [int]$w.Elapsed.TotalSeconds + " s"; "program there: " + (Test-Path "$env:LOCALAPPDATA\Programs\control-p-tools\PageDock.exe"); Start-Sleep 3
 foreach ($k in 'ControlP.PDF\shell\open\command', 'SystemFileAssociations\.pdf\shell\ControlP.Edit\command', 'SystemFileAssociations\.pdf\shell\ControlP.Combine\command') { (Get-ItemProperty "HKCU:\Software\Classes\$k").'(default)' }
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.IO; using System.Text; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
@@ -15,4 +15,4 @@ public static class T { [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, Pre
     using (var b = System.Drawing.Image.FromHbitmap(h)) { b.Save(o); var t = new StringBuilder(b.Width + "x" + b.Height + "\n"); for (int y = 4; y < b.Height; y += 8) { for (int c = 2; c < b.Width; c += 4) { int m = 255; for (int j = 0; j < 8 && y + j < b.Height; j++) for (int i = 0; i < 4 && c + i < b.Width; i++) m = Math.Min(m, (int)(b.GetPixel(c + i, y + j).GetBrightness() * 255)); t.Append(m > 235 ? '.' : m > 150 ? '+' : '#'); } t.Append("\n"); } return t.ToString(); } } }
 '@
 "preview " + [T]::Go("$pwd\test\sample.pdf", "$pwd\test\preview.png")
-$exe = "$env:LOCALAPPDATA\Programs\control-p-tools\Control-P Tools.exe"; $p = Start-Process $exe -ArgumentList "`"$pwd\test\sample.pdf`"" -PassThru; Start-Sleep 12; "running: " + (-not $p.HasExited) + ", window: " + (Get-Process 'Control-P Tools' | Where-Object MainWindowTitle | Select-Object -First 1).MainWindowTitle; Get-Process 'Control-P Tools' | Stop-Process -Force
+$exe = "$env:LOCALAPPDATA\Programs\control-p-tools\PageDock.exe"; $p = Start-Process $exe -ArgumentList "`"$pwd\test\sample.pdf`"" -PassThru; Start-Sleep 12; "running: " + (-not $p.HasExited) + ", window: " + (Get-Process 'PageDock' | Where-Object MainWindowTitle | Select-Object -First 1).MainWindowTitle; Get-Process 'PageDock' | Stop-Process -Force
