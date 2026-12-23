@@ -1,7 +1,9 @@
 # runs in Windows' own PowerShell, whose picture library is complete
 if ($PSVersionTable.PSEdition -eq 'Core') { powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath; exit $LASTEXITCODE }
 $ErrorActionPreference = 'Stop'
-$w = [Diagnostics.Stopwatch]::StartNew(); $i = Start-Process dist/PageDock-Setup.exe -ArgumentList '/S' -PassThru -Wait; "installer ended: code " + $i.ExitCode + ", " + [int]$w.Elapsed.TotalSeconds + " s"
+# installed several times in a row, as an update does: a crash that comes only now and then shows here
+$bad = 0; foreach ($n in 1..8) { $w = [Diagnostics.Stopwatch]::StartNew(); $i = Start-Process dist/PageDock-Setup.exe -ArgumentList '/S' -PassThru -Wait; "install ${n}: code " + $i.ExitCode + ", " + [int]$w.Elapsed.TotalSeconds + " s, program there: " + (Test-Path "$env:LOCALAPPDATA\Programs\control-p-tools\PageDock.exe"); if ($i.ExitCode -ne 0) { $bad++; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000 } -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message } }; Start-Sleep 3 }
+"crashes: $bad of 8"; $w = [Diagnostics.Stopwatch]::StartNew()
 $last = 'HKCU:\Software\Classes\SystemFileAssociations\.pdf\shell\ControlP.Combine\command'
 while (-not (Test-Path $last) -and $w.Elapsed.TotalSeconds -lt 90) { Start-Sleep 1 }
 "entries there: " + (Test-Path $last) + ", " + [int]$w.Elapsed.TotalSeconds + " s"; "program there: " + (Test-Path "$env:LOCALAPPDATA\Programs\control-p-tools\PageDock.exe"); Start-Sleep 3
@@ -16,3 +18,4 @@ public static class T { [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, Pre
 '@
 "preview " + [T]::Go("$pwd\test\sample.pdf", "$pwd\test\preview.png")
 $exe = "$env:LOCALAPPDATA\Programs\control-p-tools\PageDock.exe"; $p = Start-Process $exe -ArgumentList "`"$pwd\test\sample.pdf`"" -PassThru; Start-Sleep 12; "running: " + (-not $p.HasExited) + ", window: " + (Get-Process 'PageDock' | Where-Object MainWindowTitle | Select-Object -First 1).MainWindowTitle; Get-Process 'PageDock' | Stop-Process -Force
+if ($bad) { exit 1 }
