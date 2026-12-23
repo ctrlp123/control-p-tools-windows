@@ -11,8 +11,8 @@ jobs:
       - name: Put the files in their folders
         shell: pwsh
         run: |
-          mkdir src, thumb, build, test, out | Out-Null
-          mv main.js, preload.js src; mv cpthumb.*, pdf.ico thumb; mv installer.nsh, icon.png build; mv check.ps1, sample.pdf test
+          mkdir -Force src, thumb, build, test, out | Out-Null
+          mv -Force main.js, preload.js src; mv cpthumb.*, pdf.ico thumb; mv installer.nsh, icon.png build; mv check.ps1, sample.pdf test
       - name: Preview part
         shell: cmd
         run: |
@@ -26,7 +26,11 @@ jobs:
         run: ./test/check.ps1
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: result, path: "dist/*.exe\ntest/*.png\ntest/*.txt" }
+        with: { name: result, path: "dist/*.exe\ndist/latest.yml\ntest/*.png\ntest/*.txt" }
       - if: github.event_name == 'workflow_dispatch' && inputs.release
-        run: gh release create v1.0.0 dist/Control-P-Tools-Setup.exe --title "Control-P Tools 1.0.0"
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          Copy-Item dist/PageDock-Setup.exe dist/Control-P-Tools-Setup.exe   # the download link on the older website
+          gh release create "v$v" dist/PageDock-Setup.exe dist/Control-P-Tools-Setup.exe dist/PageDock-Setup.exe.blockmap dist/latest.yml --title "PageDock $v" --latest
         env: { GH_TOKEN: "${{ github.token }}" }
