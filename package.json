@@ -1,6 +1,6 @@
 {
   "name": "control-p-tools", "productName": "PageDock", "version": "1.2.1", "description": "PageDock for Windows", "author": "Control-P", "private": true, "main": "src/main.js",
-  "scripts": { "dist": "electron-builder --win --x64 --publish never" },
+  "scripts": { "dist": "node pack.js" },
   "dependencies": { "electron-updater": "6.8.11" },
   "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
   "build": {
