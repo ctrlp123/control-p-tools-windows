@@ -2,8 +2,9 @@
   "name": "control-p-tools", "productName": "PageDock", "version": "1.2.1", "description": "PageDock for Windows", "author": "Control-P", "private": true, "main": "src/main.js",
   "scripts": { "dist": "electron-builder --win --x64 --publish never" },
   "dependencies": { "electron-updater": "6.8.11" },
-  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.0.12" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
   "build": {
+    "toolsets": { "nsis": "1.2.1" },
     "appId": "ca.ctrlp.tools", "publish": [{ "provider": "github", "owner": "ctrlp123", "repo": "control-p-tools-windows" }], "artifactName": "PageDock-Setup.${ext}", "files": ["src/**"], "extraResources": [{ "from": "out/cpthumb.dll", "to": "cpthumb.dll" }], "electronLanguages": ["en-US", "fr", "he", "es"],
     "win": { "target": "nsis", "icon": "build/icon.png" },
     "nsis": { "oneClick": true, "perMachine": false, "include": "build/installer.nsh", "createDesktopShortcut": true, "shortcutName": "PageDock" }
